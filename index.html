@@ -58,12 +58,49 @@
 
             <h2>🎥 Live Camera</h2>
 
-            <video
-                id="video"
-                autoplay
-                playsinline
-                muted>
-            </video>
+            <div class="cameraFrame" id="cameraFrame">
+                <video
+                    id="video"
+                    autoplay
+                    playsinline
+                    muted>
+                </video>
+                <div class="cameraScan" aria-hidden="true"></div>
+                <span class="frameCorner frameCornerTopLeft" aria-hidden="true"></span>
+                <span class="frameCorner frameCornerTopRight" aria-hidden="true"></span>
+                <span class="frameCorner frameCornerBottomLeft" aria-hidden="true"></span>
+                <span class="frameCorner frameCornerBottomRight" aria-hidden="true"></span>
+                <div class="ninjaTails" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span><span></span>
+                    <span></span><span></span><span></span><span></span>
+                </div>
+                <div class="ninjaRasengan" aria-hidden="true"><span></span></div>
+            </div>
+
+            <div class="cameraControls" aria-label="Camera controls">
+                <button type="button" id="mirrorBtn" class="cameraControlBtn" aria-pressed="false" title="Mirror preview">Mirror</button>
+                <button type="button" id="switchCameraBtn" class="cameraControlBtn" title="Switch camera">Switch</button>
+                <label class="zoomControl" for="cameraZoom">
+                    <span>Zoom</span>
+                    <input id="cameraZoom" type="range" min="1" max="3" step="0.1" value="1">
+                </label>
+                <div class="filterControls" role="group" aria-label="Camera filters">
+                    <button type="button" class="filterBtn active" data-filter="none">Normal</button>
+                    <button type="button" class="filterBtn" data-filter="grayscale(1)">Mono</button>
+                    <button type="button" class="filterBtn" data-filter="contrast(1.18) saturate(1.2)">Vivid</button>
+                    <button type="button" class="filterBtn" data-filter="sepia(.35) contrast(1.08)">Warm</button>
+                    <button type="button" class="filterBtn" data-filter="cool" data-css-filter="contrast(1.15) saturate(1.25) brightness(1.04)">Cool</button>
+                    <button type="button" class="filterBtn" data-filter="anime" data-css-filter="contrast(1.28) saturate(1.55) brightness(1.08)">Anime</button>
+                    <button type="button" class="filterBtn" data-filter="ninja" data-css-filter="contrast(1.32) saturate(1.5) brightness(1.07)">Ninja</button>
+                    <button type="button" class="filterBtn" data-filter="sepia(.18) saturate(1.55) contrast(1.12) brightness(1.05)">Sunset</button>
+                    <button type="button" class="filterBtn" data-filter="grayscale(.45) contrast(1.35) brightness(.92)">Chrome</button>
+                    <button type="button" class="filterBtn" data-filter="sepia(.28) saturate(.72) contrast(.92) brightness(1.08)">Vintage</button>
+                    <button type="button" class="filterBtn" data-filter="brightness(1.12) contrast(.92) saturate(.88)">Soft</button>
+                    <button type="button" class="filterBtn" data-filter="brightness(1.08) contrast(1.05) saturate(1.12)">Glow</button>
+                    <button type="button" class="filterBtn" data-filter="sepia(.12) saturate(.95) hue-rotate(325deg) brightness(1.06)">Rose</button>
+                    <button type="button" class="filterBtn" data-filter="sepia(.25) saturate(1.18) contrast(1.06) brightness(1.04)">Bronze</button>
+                </div>
+            </div>
 
         </div>
 

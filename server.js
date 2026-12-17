@@ -113,6 +113,12 @@ async function findAvailablePort(ports) {
 // OpenAI configuration
 // =====================================
 
+const configuredAIProvider = (process.env.AI_PROVIDER || "auto").trim().toLowerCase();
+const AI_PROVIDER = ["openai", "local"].includes(configuredAIProvider)
+    ? configuredAIProvider
+    : "auto";
+const OPENAI_MODEL = process.env.OPENAI_MODEL?.trim() || "gpt-4.1-mini";
+
 function hasValidOpenAIKey() {
     const key = process.env.OPENAI_API_KEY;
 
@@ -128,6 +134,11 @@ const openai = hasValidOpenAIKey()
           apiKey: process.env.OPENAI_API_KEY.trim()
       })
     : null;
+
+function shouldUseOpenAI() {
+    return AI_PROVIDER === "openai" ||
+        (AI_PROVIDER === "auto" && hasValidOpenAIKey());
+}
 
 // =====================================
 // Express middleware
@@ -209,21 +220,28 @@ app.get("/", (req, res) => {
 // =====================================
 
 app.get("/health", async (req, res) => {
-    const openaiConfigured = hasValidOpenAIKey();
-    const localAiAvailable = openaiConfigured
+    const openaiSelected = shouldUseOpenAI();
+    const openaiConfigured = openaiSelected && hasValidOpenAIKey();
+    const localAiAvailable = openaiSelected
         ? false
         : await isLocalAiAvailable();
 
     res.json({
         status: "ok",
 
-        mode: openaiConfigured
+        mode: openaiSelected
             ? "openai"
             : "local-model",
 
+        provider: openaiSelected ? "openai" : "local",
+
+        openaiModel: openaiSelected ? OPENAI_MODEL : null,
+
         openaiConfigured,
 
-        aiAvailable: openaiConfigured || localAiAvailable,
+        aiAvailable: openaiSelected
+            ? openaiConfigured
+            : localAiAvailable,
 
         serverPort:
             req.app.get("port"),
@@ -263,7 +281,7 @@ function isValidImage(image) {
 let localAiProcess = null;
 
 function startLocalAiServer() {
-    if (hasValidOpenAIKey()) {
+    if (shouldUseOpenAI()) {
         return;
     }
 
@@ -346,14 +364,21 @@ app.post("/analyze", async (req, res) => {
         // OPENAI MODE
         // =================================
 
-        if (hasValidOpenAIKey() && openai) {
+        if (shouldUseOpenAI()) {
+            if (!openai) {
+                return res.status(503).json({
+                    success: false,
+                    description: "OpenAI is selected, but OPENAI_API_KEY is missing from .env."
+                });
+            }
+
             console.log(
-                "Analyzing image with OpenAI..."
+                `Analyzing image with OpenAI (${OPENAI_MODEL})...`
             );
 
             const response =
                 await openai.responses.create({
-                    model: "gpt-4.1-mini",
+                    model: OPENAI_MODEL,
 
                     input: [
                         {
@@ -465,7 +490,9 @@ app.post("/analyze", async (req, res) => {
 
                     description:
                         localData.description ||
-                        "The local AI did not return a description."
+                        "The local AI did not return a description.",
+
+                    structured: localData.structured || null
                 });
             } catch (error) {
                 clearTimeout(timeout);
@@ -597,8 +624,8 @@ async function startServer() {
 
                 console.log(
                     `Mode:      ${
-                        hasValidOpenAIKey()
-                            ? "OpenAI Vision"
+                        shouldUseOpenAI()
+                            ? `OpenAI Vision (${OPENAI_MODEL})`
                             : "Local AI"
                     }`
                 );

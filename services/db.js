@@ -82,7 +82,7 @@ function insertCapture(db, record) {
 
     const stmt = db.prepare(`INSERT INTO captures (
       id,timestamp,image_path,name,caption_short,caption_long,description,tags,entities,objects,colors,actions,location_clues,dimensions,safety_notes,confidence,source
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     stmt.run(
       record.id,
