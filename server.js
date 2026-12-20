@@ -67,7 +67,10 @@ app.use(express.json({ limit: '5mb' }));
 app.post('/analyze', analyze, (req, res) => res.json(req.analysis));
 
 const db = require('./services/db').init();
-if (production && db.memory) throw Error('Production requires SQLite');
+if (db.memory) {
+  if (production && process.env.RENDER !== 'true') throw Error('Production requires SQLite');
+  console.warn('Temporary gallery enabled. Capture history resets on restart.');
+}
 fs.mkdirSync(path.join(__dirname, 'captures'), { recursive: true });
 require('./routes/captures')(app, db);
 app.use((err, req, res, next) => {

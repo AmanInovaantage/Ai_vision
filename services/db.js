@@ -1,13 +1,15 @@
 const path = require('path');
 const fs = require('fs');
 let sqlite3;
-let hasSqlite = true;
-try {
-  sqlite3 = require('sqlite3').verbose();
-} catch (e) {
-  hasSqlite = false;
-  console.warn('sqlite3 module not found — using in-memory fallback for captures. Install sqlite3 for persistence.');
+const temporary = process.env.RENDER === 'true';
+if (!temporary) {
+  try {
+    sqlite3 = require('sqlite3').verbose();
+  } catch (error) {
+    console.warn('SQLite unavailable:', error.code);
+  }
 }
+const hasSqlite = Boolean(sqlite3);
 
 const DB_PATH = path.join(__dirname, '..', 'data', 'captures.db');
 
@@ -137,6 +139,7 @@ function listCaptures(db, { page = 1, limit = 20, tag = null, sort = 'newest' } 
       const pageItems = filtered.slice(offset, offset + limit).map(r => ({
         id: r.id,
         timestamp: r.timestamp,
+        name: r.name || r.caption_short,
         image_path: r.image_path,
         caption_short: r.caption_short,
         confidence: r.confidence,
@@ -258,8 +261,8 @@ function updateCapture(db, id, name) {
 function deleteAllCaptures(db) {
   return new Promise((resolve, reject) => {
     if (!hasSqlite) {
-      MEM_STORE.clear();
-      return resolve(true);
+      const ids = Array.from(MEM_STORE.keys());
+      return Promise.all(ids.map(id => deleteCapture(db, id))).then(() => resolve(true), reject);
     }
 
     db.all(`SELECT id, image_path FROM captures`, [], (err, rows) => {

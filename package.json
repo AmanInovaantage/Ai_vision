@@ -17,8 +17,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.3.1",
     "openai": "^5.23.2",
-    "sharp": "^0.35.6",
-    "sqlite3": "^6.0.1"
+    "sharp": "^0.35.6"
   },
   "overrides": {
     "sqlite3": {
@@ -30,5 +29,8 @@
   },
   "devDependencies": {
     "dotenv": "^16.6.1"
+  },
+  "optionalDependencies": {
+    "sqlite3": "^6.0.1"
   }
 }
