@@ -1,4 +1,8 @@
-require('dotenv').config();
+// Render injects environment variables directly. Only load a file on local installs.
+if (!process.env.RENDER && require('node:fs').existsSync('.env')) {
+  if (process.loadEnvFile) process.loadEnvFile('.env');
+  else require('dotenv').config(); // Older local Node installations
+}
 const express = require('express');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
