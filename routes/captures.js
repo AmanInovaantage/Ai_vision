@@ -1,119 +1,21 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
-const fs = require('fs');
-let uuidv4;
-try {
-  uuidv4 = require('uuid').v4;
-} catch (e) {
-  uuidv4 = function () {
-    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-  };
-}
-
-let fetchFn = null;
-if (global.fetch) fetchFn = global.fetch;
-else {
-  try {
-    fetchFn = require('node-fetch');
-  } catch (e) {
-    // simple fallback for local HTTP POSTs using http/https
-    const http = require('http');
-    const https = require('https');
-    fetchFn = function (url, opts = {}) {
-      return new Promise((resolve, reject) => {
-        try {
-          const u = new URL(url);
-          const lib = u.protocol === 'https:' ? https : http;
-          const body = opts.body || null;
-          const headers = opts.headers || {};
-          const req = lib.request(u, { method: opts.method || 'GET', headers }, (res) => {
-            let data = '';
-            res.setEncoding('utf8');
-            res.on('data', (chunk) => data += chunk);
-            res.on('end', () => {
-              resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => JSON.parse(data), text: async () => data });
-            });
-          });
-          req.on('error', reject);
-          if (body) req.write(body);
-          req.end();
-        } catch (err) { reject(err); }
-      });
-    };
-  }
-}
-const fetch = fetchFn;
+const fs = require('node:fs/promises');
+const { randomUUID } = require('node:crypto');
 const dbService = require('../services/db');
-const { extractJSON } = require('../utils/aiParser');
-
-function isValidDataURL(dataURL) {
-  if (typeof dataURL !== 'string') return false;
-  if (!dataURL.startsWith('data:')) return false;
-  // very small images are invalid
-  if (dataURL.length < 200) return false;
-  return true;
-}
+const { analyze } = require('../services/vision');
 
 module.exports = function (app, db) {
-  // serve captures folder statically
   app.use('/captures', express.static(path.join(__dirname, '..', 'captures')));
 
-  router.post('/', async (req, res) => {
+  router.post('/', analyze, async (req, res) => {
+    const id = randomUUID();
+    const filename = 'captures/' + id + '.jpeg';
+    const filepath = path.join(__dirname, '..', filename);
+    const aiResponse = req.analysis;
+    const structured = aiResponse.structured;
     try {
-      const image = req.body?.image;
-      if (!isValidDataURL(image)) {
-        return res.status(400).json({ success: false, description: 'Invalid image data' });
-      }
-
-      // basic size limit check (base64 length)
-      if (image.length > 5 * 1024 * 1024) {
-        return res.status(413).json({ success: false, description: 'Image too large' });
-      }
-
-      // extract mime and base64
-      const match = image.match(/^data:(image\/[^;]+);base64,(.*)$/);
-      if (!match) {
-        return res.status(400).json({ success: false, description: 'Invalid data URL format' });
-      }
-
-      const mime = match[1];
-      const b64 = match[2];
-      const ext = mime.split('/')[1].split('+')[0];
-      const id = uuidv4();
-      const filename = `captures/${id}.${ext}`;
-      const filepath = path.join(__dirname, '..', filename);
-
-      // save file
-      const buffer = Buffer.from(b64, 'base64');
-      fs.writeFileSync(filepath, buffer);
-
-      // call local analyze endpoint (server's own /analyze)
-      const serverPort = req.app.get('port') || process.env.PORT || 3000;
-      const analyzeUrl = `http://127.0.0.1:${serverPort}/analyze`;
-
-      let aiResponse = null;
-      try {
-        const r = await fetch(analyzeUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image })
-        });
-        aiResponse = await r.json();
-      } catch (e) {
-        aiResponse = null;
-      }
-
-      // parse structured if available
-      let structured = null;
-      if (aiResponse && aiResponse.structured) {
-        structured = aiResponse.structured;
-      } else if (aiResponse && typeof aiResponse.description === 'string') {
-        // try to extract JSON from description
-        structured = extractJSON(aiResponse.description);
-      }
-
-      // prepare record
       const rec = {
         id,
         timestamp: new Date().toISOString(),
@@ -130,16 +32,22 @@ module.exports = function (app, db) {
         dimensions: structured?.dimensions || { width: null, height: null },
         safety_notes: structured?.safety_notes || [],
         confidence: structured?.confidence || 0,
-        source: aiResponse?.mode || 'mock'
+        source: aiResponse.mode
       };
 
-      await dbService.insertCapture(db, rec);
+      await fs.writeFile(filepath, req.photo.data, { flag: 'wx', mode: 0o600 });
+      try {
+        await dbService.insertCapture(db, rec);
+      } catch (err) {
+        await fs.unlink(filepath);
+        throw err;
+      }
 
       const result = Object.assign({}, rec, { imageUrl: `/${filename}` });
 
       return res.json({ success: true, capture: result });
     } catch (error) {
-      console.error('Capture save error', error);
+      console.error('Capture save error', error.code);
       return res.status(500).json({ success: false, description: 'Failed to save capture' });
     }
   });
@@ -160,7 +68,7 @@ module.exports = function (app, db) {
 
   router.get('/', async (req, res) => {
     const page = parseInt(req.query.page || '1');
-    const limit = parseInt(req.query.limit || '20');
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
     const tag = req.query.tag || null;
     const sort = req.query.sort || 'newest';
     try {
@@ -175,7 +83,7 @@ module.exports = function (app, db) {
   router.get('/search', async (req, res) => {
     const q = req.query.q || '';
     const page = parseInt(req.query.page || '1');
-    const limit = parseInt(req.query.limit || '20');
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
     try {
       const items = await dbService.searchCaptures(db, q, { page, limit });
       return res.json({ success: true, results: items });

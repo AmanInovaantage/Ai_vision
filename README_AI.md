@@ -1,29 +1,15 @@
-# AI Server Setup
+# Gemini camera app
 
-This project includes `ai_server.py`, a Flask-based image captioning app using Hugging Face `transformers`, served locally with Waitress. The Express app serves the web UI and starts the local AI service together.
+Use Node.js 24 LTS. Run `npm ci`, copy `.env.example` to `.env` if you don't have one, set `GEMINI_API_KEY`, then run `npm start`. Open http://localhost:3000. Gemini needs no Python setup.
 
-To prepare the local AI environment once:
+Every image analyzed, including automatic captures, goes to Google. Inform users and obtain permission before enabling the camera. Saved photos and captions stay on the server until deleted. Set a retention policy and protect backups.
 
-```bash
-npm run setup:ai
-```
+## Deploy a private single-operator instance
 
-Start the app:
+1. Install with `npm ci --omit=dev`. Start with `npm start`.
+2. Set `NODE_ENV=production`, `LLM_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3.1-flash-lite`, a fresh `GEMINI_API_KEY` and a random `APP_PASSWORD` of at least 20 characters in the host's secret settings. Generate one with `openssl rand -hex 24`. Use the host's PORT.
+3. Route traffic through an HTTPS proxy. Block direct public access to the application port. Use HTTPS for camera access and Basic authentication. Sign in as `admin`. Everyone with this password shares the same gallery and can delete all captures.
+4. Mount persistent writable storage for both `data/` and `captures/`. Run one instance. Limit request size and request rates at the proxy. The app allows 20 image requests per minute per connecting IP, shared behind a proxy. Configure Gemini quotas and spending alerts.
+5. Use `/health` for liveness. Cloud availability indicates configuration only. Verify a test capture after deployment.
 
-```bash
-npm start
-```
-
-Open the URL printed by the server (usually `http://localhost:3000`). The app's health check reports the AI as ready only when the configured OpenAI provider or local model service is available. The local model is downloaded on first run and requires internet access and disk space.
-
-To use OpenAI for image descriptions, set these values in your local `.env` file:
-
-```env
-AI_PROVIDER=openai
-OPENAI_MODEL=gpt-4.1-mini
-OPENAI_API_KEY=your_api_key
-```
-
-Keep the API key private and do not commit `.env`. Set `AI_PROVIDER=local` to use the local captioning model instead. If `AI_PROVIDER` is omitted, the app uses OpenAI when a valid API key is present and otherwise uses the local model.
-
-To run only the AI service for development, activate `.venv` and run `python ai_server.py`; it uses port 5001 by default. Set `AI_PORT` to use a different port.
+For local development only, set LLM_PROVIDER=local and run `npm run setup:ai` before starting, or set LLM_PROVIDER=openai and OPENAI_API_KEY.

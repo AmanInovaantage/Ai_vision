@@ -281,7 +281,8 @@ async function captureImage() {
             });
             statusText.innerHTML = "Image description ready";
         } else {
-            await describeImage(imageBase64);
+            statusText.textContent = uploadResult.error || 'Capture failed';
+            description.textContent = statusText.textContent;
         }
     } catch (error) {
         console.error('Capture failed', error);
@@ -718,11 +719,13 @@ async function describeImage(imageData = imageBase64) {
             signal: controller.signal
         });
 
-        if (!response.ok) {
-            throw new Error(`AI analysis failed (HTTP ${response.status})`);
-        }
-
         const result = await response.json();
+        if (!response.ok) {
+            loading.style.display = "none";
+            description.textContent = result.description || "Image analysis failed.";
+            statusText.textContent = "Analysis failed";
+            return;
+        }
         clearTimeout(timeout);
         if (!result || !result.description) {
             throw new Error("AI server returned no description");
@@ -792,7 +795,7 @@ function addHistory(text) {
     }
 
     const li = document.createElement("li");
-    li.innerHTML = new Date().toLocaleTimeString() + " - " + text;
+    li.textContent = new Date().toLocaleTimeString() + " - " + text;
     historyList.prepend(li);
 }
 
@@ -843,7 +846,7 @@ async function readArduino() {
 // =====================================
 startCameraBtn.onclick = startCamera;
 captureBtn.onclick = captureImage;
-describeBtn.onclick = describeImage;
+describeBtn.onclick = () => describeImage();
 connectBtn.onclick = connectArduino;
 
 document.getElementById("mirrorBtn")?.addEventListener("click", (event) => {
